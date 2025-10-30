@@ -16,6 +16,7 @@
 import utime
 from machine import I2C, Pin
 import ssd1306
+from htu21d import HTU21D
 
 # 選單結構 (二層，每層四選項)
 MENU = {
@@ -110,6 +111,45 @@ def demo():
             # 防止重複觸發
             utime.sleep_ms(200)
 
-# 若直接執行本檔案則啟動 demo
+def show_temperature_humidity():
+    """
+    顯示溫溼度到 OLED 的簡單範例。
+    使用 lib/htu21d.py 的 HTU21D 類別透過 I2C 讀取溫度與濕度，
+    每 2 秒更新一次顯示。若讀取失敗會顯示錯誤訊息。
+    """
+    # 建立 HTU21D 感測器物件（使用已初始化的 I2C0）
+    sensor = HTU21D(I2C0)
+    oled.fill(0)
+    oled.text('HTU21D init...', 0, 0, 1)
+    oled.show()
+    utime.sleep_ms(500)
+    while True:
+        try:
+            temp = sensor.readTemperatureData()
+            hum = sensor.readHumidityData()
+        except Exception:
+            temp = None
+            hum = None
+
+        oled.fill(0)
+        if temp is None or hum is None or temp == -255 or hum == -255:
+            oled.text('HTU21D Error', 0, 0, 1)
+            oled.text('Check wiring', 0, 16, 1)
+        else:
+            # 嘗試使用一位小數格式化，若不支援則退回整數顯示
+            try:
+                t_str = '{:.1f} C'.format(temp)
+                h_str = '{:.1f} %'.format(hum)
+            except Exception:
+                t_str = '{} C'.format(int(temp))
+                h_str = '{} %'.format(int(hum))
+            oled.text('Temp: {}'.format(t_str), 0, 0, 1)
+            oled.text('Hum : {}'.format(h_str), 0, 16, 1)
+        oled.show()
+        # 每 2 秒更新一次
+        utime.sleep_ms(2000)
+
+
+# 若直接執行本檔案則啟動溫溼度顯示範例
 if __name__ == '__main__':
-    demo()
+    show_temperature_humidity()
