@@ -27,7 +27,7 @@
 
 # ePy 內建硬體模組
 - 參考 ./MicroPython_API/ 目錄下 所有相關 .md 檔案
-- epy 包含三個LED R/Y/G, 一個按鈕 `Keya` 或使用 `Pi.epy.P24`
+- epy 包含三個LED R/Y/G, 一個按鈕 `Keya` 或使用 `Pin.epy.P24`
 - IO 腳位對應參考 Pin.epy.P0-P24
 - ADC 腳位對應參考 Pin.epy.AIN0-5
 - BLE GATT Module 使用 UART1 , Baud Rate = 115200 , AT Command
