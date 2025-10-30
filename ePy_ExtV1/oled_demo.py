@@ -17,6 +17,13 @@ import utime
 from machine import I2C, Pin
 import ssd1306
 from htu21d import HTU21D
+import ujson
+
+# 若要啟用 Discord Webhook 發送，請在此填入你的 webhook URL（例如
+# https://discord.com/api/webhooks/...）。如果開發板沒有網路或沒有
+# urequests 模組，send_discord_webhook() 會安全失敗並回傳 False。
+DISCORD_WEBHOOK_URL = ''
+
 
 # 選單結構 (二層，每層四選項)
 MENU = {
@@ -123,6 +130,9 @@ def show_temperature_humidity():
     oled.text('HTU21D init...', 0, 0, 1)
     oled.show()
     utime.sleep_ms(500)
+    # 發送到 Discord 的間隔 (毫秒)，預設 60 秒
+    send_interval_ms = 60000
+    last_send = utime.ticks_ms() - send_interval_ms
     while True:
         try:
             temp = sensor.readTemperatureData()
@@ -146,10 +156,54 @@ def show_temperature_humidity():
             oled.text('Temp: {}'.format(t_str), 0, 0, 1)
             oled.text('Hum : {}'.format(h_str), 0, 16, 1)
         oled.show()
-        # 每 2 秒更新一次
+        # 嘗試每隔一段時間發送到 Discord（如果已設定 webhook）
+        try:
+            if DISCORD_WEBHOOK_URL:
+                if utime.ticks_diff(utime.ticks_ms(), last_send) >= send_interval_ms:
+                    # 只有在成功讀到資料時才發送
+                    if temp is not None and hum is not None and temp != -255 and hum != -255:
+                        send_discord_webhook(DISCORD_WEBHOOK_URL, temp, hum)
+                    last_send = utime.ticks_ms()
+        except Exception:
+            # 網路或模組在板上可能不存在，忽略此類錯誤
+            pass
+
+        # 每 2 秒更新一次顯示
         utime.sleep_ms(2000)
 
 
 # 若直接執行本檔案則啟動溫溼度顯示範例
 if __name__ == '__main__':
     show_temperature_humidity()
+
+
+def send_discord_webhook(url, temp, hum):
+    """
+    使用 HTTP POST 將簡短文字訊息傳到 Discord Webhook。
+    需要 MicroPython 的 urequests 與 ujson（兩者可能在某些固件中不存在）。
+    回傳 True 表示成功；False 表示失敗或模組不存在。
+    """
+    try:
+        import urequests
+    except Exception:
+        # 開發板上沒有 urequests 時安全失敗
+        return False
+
+    try:
+        payload = {'content': 'Temp: {} C\nHum: {} %'.format('%.1f' % temp if isinstance(temp, float) else temp, '%.1f' % hum if isinstance(hum, float) else hum)}
+        headers = {'Content-Type': 'application/json'}
+        body = ujson.dumps(payload)
+        # 發送 POST
+        resp = urequests.post(url, data=body, headers=headers)
+        # 嘗試讀取與關閉回應，釋放資源
+        try:
+            resp_text = resp.text
+        except Exception:
+            resp_text = None
+        try:
+            resp.close()
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
