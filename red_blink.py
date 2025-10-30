@@ -95,6 +95,8 @@ def main():
         else:
             ledg.off()
 
+
+
         # 處理黃燈
         if ticks_diff(now, next_yellow) >= 0:
             yellow_on_until = ticks_add(now, yellow_on)
